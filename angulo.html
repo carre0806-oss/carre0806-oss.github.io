@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Calculadora Ley de Gauss</title>
+<style>
+  :root{
+    --bg1:#0f1724;
+    --bg2:#11324d;
+    --card:#0b1020;
+    --accent:#4dd0e1;
+    --muted:#b9d6e0;
+  }
+  body{
+    margin:0;
+    min-height:100vh;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    background:linear-gradient(135deg,var(--bg1),var(--bg2));
+    color: #e6f6fb;
+    font-family: Inter,Segoe UI,Arial, sans-serif;
+    padding:24px;
+  }
+  .panel{
+    width:920px;
+    max-width:100%;
+    background:linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0.01));
+    border-radius:12px;
+    padding:20px;
+    box-shadow: 0 10px 40px rgba(2,6,23,0.7);
+    display:grid;
+    grid-template-columns: 1fr 380px;
+    gap:18px;
+  }
+  h1{ margin:4px 0 10px 0; font-size:20px; color:var(--accent); }
+  .controls{ padding:12px; }
+  label{ display:block; font-size:13px; margin-top:10px; color:var(--muted); }
+  select,input{ width:100%; padding:8px 10px; margin-top:6px; border-radius:8px; border:none; background:rgba(255,255,255,0.03); color:inherit; }
+  .row{ display:flex; gap:8px; }
+  .row > *{ flex:1; }
+  .btn{
+    margin-top:12px; display:inline-block; padding:10px 14px; border-radius:8px; border:none; cursor:pointer;
+    background:var(--accent); color:#042233; font-weight:600;
+  }
+  .btn.secondary{ background:transparent; color:var(--muted); border:1px solid rgba(255,255,255,0.04); }
+  .resultCard{
+    background:rgba(255,255,255,0.02); padding:14px; border-radius:10px; min-height:200px;
+  }
+  .formula{ background:rgba(255,255,255,0.02); padding:10px; border-radius:8px; font-family:monospace; color:#cdeff3; }
+  .small{ font-size:13px; color:var(--muted); }
+  .hint{ font-size:12px; color:#9ecdd3; margin-top:6px; }
+  .units{ display:flex; gap:6px; align-items:center; margin-top:6px; }
+  .units select{ width:auto; padding:6px; }
+  footer.small{ margin-top:12px; color:#88c6cf; font-size:12px; }
+  @media(max-width:880px){
+    .panel{ grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<div class="panel" role="application" aria-label="Calculadora Ley de Gauss">
+  <div class="controls">
+    <h1>Calculadora — Ley de Gauss</h1>
+
+    <label for="modo">Seleccione cálculo (desplegable)</label>
+    <select id="modo" onchange="actualizarFormulario()">
+      <option value="flujo">Flujo eléctrico Φₑ → Φₑ = Qenc / ε₀</option>
+      <option value="qenc">Carga encerrada Qₑₙc → Qenc = Φₑ · ε₀</option>
+      <option value="campo">Campo E (esfera) → E = Q / (4π ε₀ r²)</option>
+      <option value="area">Área / Radio de superficie esférica</option>
+    </select>
+
+    <!-- GENERAL: unidad para cargas -->
+    <label>Unidad de carga (entrada)</label>
+    <div class="row">
+      <input id="valorCarga" type="number" placeholder="Valor (ej: 2.5)" step="any">
+      <select id="unidadCarga">
+        <option value="1">C (Coulomb)</option>
+        <option value="1e-6">µC (microcoulomb)</option>
+        <option value="1e-9">nC (nanocoulomb)</option>
+      </select>
+    </div>
+
+    <!-- campo: distancia -->
+    <div id="bloqueDistancia">
+      <label>Distancia / radio (r)</label>
+      <div class="row">
+        <input id="valorR" type="number" placeholder="r (ej: 0.5)" step="any">
+        <select id="unidadR">
+          <option value="1">m</option>
+          <option value="0.01">cm</option>
+        </select>
+      </div>
+      <div class="small hint">Para E y área use r como radio de la superficie esférica.</div>
+    </div>
+
+    <!-- flujo: permite introducir Qenc o Φ -->
+    <div id="bloquePhi" style="display:none;">
+      <label>Flujo Φₑ (si no hay Qenc):</label>
+      <input id="valorPhi" type="number" step="any" placeholder="Φ (ej: 1.2e4)">
+      <div class="small hint">Si dejas vacío, se calcula a partir de Qₑₙc ingresada arriba.</div>
+    </div>
+
+    <div id="botones" style="margin-top:12px;">
+      <button class="btn" onclick="calcular()">Calcular</button>
+      <button class="btn secondary" onclick="limpiar()">Limpiar</button>
+      <a href="inicio.html" class="btn secondary boton-regresar">⬅ Volver al inicio</a>
+
+    </div>
+
+    <div style="margin-top:14px;" class="small">
+      Constantes:<br>
+      &nbsp; ε₀ = 8.8541878128×10⁻¹² F/m (permitividad del vacío)<br>
+      &nbsp; k = 8.9875517923×10⁹ N·m²/C² (constante Coulomb)
+    </div>
+
+    <footer class="small">Basado en la teoría de la Ley de Gauss (flujo y carga encerrada).</footer>
+  </div>
+
+  <div class="resultCard" aria-live="polite">
+    <div id="salida">
+      <h2 class="small">Resultados</h2>
+      <div id="panelResultado" style="margin-top:8px;">
+        <div class="small">Usa el menú izquierdo para elegir qué calcular. Se mostrarán los pasos.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  // Constantes
+  const EPS0 = 8.8541878128e-12; // F/m
+  const KCOUL = 8.9875517923e9; // N m^2 / C^2
+
+  function actualizarFormulario(){
+    const modo = document.getElementById('modo').value;
+    // Mostrar/ocultar controles según modo
+    document.getElementById('bloquePhi').style.display = (modo === 'qenc') ? 'block' : 'none';
+    document.getElementById('bloqueDistancia').style.display = (modo === 'campo' || modo === 'area') ? 'block' : 'none';
+
+    // ajuste de placeholders y etiquetas
+    if(modo === 'flujo'){
+      document.getElementById('valorCarga').placeholder = 'Ingrese Q_enc (opcional) si conoce (ej: 2.5)';
+      document.getElementById('valorPhi').placeholder = '---';
+    } else if(modo === 'qenc'){
+      document.getElementById('valorCarga').placeholder = 'Ingreso opcional de Q_enc (se usa Φ si está dado)';
+      document.getElementById('valorPhi').placeholder = 'Φ (ej: 1.2e4)';
+    } else if(modo === 'campo'){
+      document.getElementById('valorCarga').placeholder = 'Ingrese Q (ej: 5)';
+      document.getElementById('valorR').placeholder = 'r (ej: 0.3)';
+    } else if(modo === 'area'){
+      document.getElementById('valorR').placeholder = 'Ingrese r (ej: 0.2) para calcular área o deja vacío';
+    }
+  }
+
+  // conversión simple de unidades
+  function cargaASI(valor, factor){
+    return Number(valor) * Number(factor);
+  }
+  function distanciaASI(valor, factor){
+    return Number(valor) * Number(factor);
+  }
+
+  function formatExp(x){
+    if(!isFinite(x)) return String(x);
+    // mostrar con expo si muy pequeño/grande
+    if(Math.abs(x) < 1e-3 || Math.abs(x) >= 1e6) return x.toExponential(4);
+    return Number(x.toPrecision(8)).toString();
+  }
+
+  function calcular(){
+    const modo = document.getElementById('modo').value;
+    const rawQ = document.getElementById('valorCarga').value;
+    const unitQ = document.getElementById('unidadCarga').value;
+    const rawR = document.getElementById('valorR').value;
+    const unitR = document.getElementById('unidadR').value;
+    const rawPhi = document.getElementById('valorPhi').value;
+
+    const Q_input = rawQ === '' ? null : Number(rawQ);
+    const r_input = rawR === '' ? null : Number(rawR);
+    const Phi_input = rawPhi === '' ? null : Number(rawPhi);
+
+    const Q_SI = (Q_input === null) ? null : cargaASI(Q_input, unitQ);
+    const r_SI = (r_input === null) ? null : distanciaASI(r_input, unitR);
+
+    let salidaHTML = '';
+
+    if(modo === 'flujo'){
+      // Φ = Qenc / eps0
+      if(Q_SI === null){
+        salidaHTML = `<div class="small">Ingresa Q_enc (valor) para calcular Φₑ.</div>`;
+      } else {
+        const Phi = Q_SI / EPS0;
+        salidaHTML += `<div class="formula">Φₑ = Qₑₙc / ε₀</div>`;
+        salidaHTML += `<div class="small">Sustituyendo: Φₑ = ${formatExp(Q_SI)} C / ${EPS0} F·m⁻¹</div>`;
+        salidaHTML += `<h3>Φₑ = ${formatExp(Phi)} (V·m) (unidad de flujo eléctrico)</h3>`;
+      }
+    }
+
+    else if(modo === 'qenc'){
+      // Qenc = Φ * eps0
+      if(Phi_input === null && Q_SI === null){
+        salidaHTML = `<div class="small">Ingresa Φₑ (o Q_enc) para obtener Q_enc.</div>`;
+      } else {
+        let Qenc;
+        if(Phi_input !== null){
+          Qenc = Phi_input * EPS0;
+          salidaHTML += `<div class="formula">Qₑₙc = Φₑ · ε₀</div>`;
+          salidaHTML += `<div class="small">Sustituyendo: Qₑₙc = ${formatExp(Phi_input)} · ${EPS0}</div>`;
+          salidaHTML += `<h3>Qₑₙc = ${formatExp(Qenc)} C</h3>`;
+        } else {
+          // si ya ingresó Q (solo mostrarlo convertido a SI y en C)
+          salidaHTML += `<div class="small">Ya ingresaste Q: ${Q_input} (unidad factor ${unitQ}).</div>`;
+          salidaHTML += `<h3>Qₑₙc = ${formatExp(Q_SI)} C</h3>`;
+        }
+      }
+    }
+
+    else if(modo === 'campo'){
+      // E = Q / (4 π ε0 r^2)
+      if(Q_SI === null || r_SI === null || r_SI === 0){
+        salidaHTML = `<div class="small">Ingresa Q y r válidos (r ≠ 0) para calcular E.</div>`;
+      } else {
+        const E = Q_SI / (4 * Math.PI * EPS0 * r_SI * r_SI);
+        salidaHTML += `<div class="formula">E = Q / (4π ε₀ r²)</div>`;
+        salidaHTML += `<div class="small">Sustituyendo: Q = ${formatExp(Q_SI)} C, r = ${formatExp(r_SI)} m</div>`;
+        salidaHTML += `<h3>E = ${formatExp(E)} N/C</h3>`;
+        salidaHTML += `<div class="small">(equivalente: E = k·Q / r² con k = ${KCOUL})</div>`;
+        const E_via_k = KCOUL * Q_SI / (r_SI * r_SI);
+        salidaHTML += `<div class="small">Verificación vía k: E = ${formatExp(E_via_k)} N/C</div>`;
+      }
+    }
+
+    else if(modo === 'area'){
+      // dos sub-operaciones útiles: área de esfera dado r, o radio dado área
+      if(r_SI !== null && r_SI > 0){
+        const area = 4 * Math.PI * r_SI * r_SI;
+        salidaHTML += `<div class="formula">Área esfera = 4π r²</div>`;
+        salidaHTML += `<div class="small">r = ${formatExp(r_SI)} m</div>`;
+        salidaHTML += `<h3>A = ${formatExp(area)} m²</h3>`;
+        // mostrar también flujo por unidad si Q_enc se dió
+        if(Q_SI !== null){
+          const Phi = Q_SI / EPS0;
+          salidaHTML += `<div class="small">Si Q_enc = ${formatExp(Q_SI)} C → Φₑ total = ${formatExp(Phi)}</div>`;
+          // flujo por unidad de área (promedio)
+          const fluxoProm = Phi / area;
+          salidaHTML += `<div class="small">Flujo promedio por m² = ${formatExp(fluxoProm)}</div>`;
+        }
+      } else if(document.getElementById('valorPhi').value !== ''){
+        // Derivar r desde área o flujo? interpretamos: si se da Φ y Q desconocido no es directo; le avisamos.
+        salidaHTML = `<div class="small">Ingresa el radio r para calcular área. Si quieres relacionar flujo con área, proporciona Q_enc o Φₑ en los campos.</div>`;
+      } else {
+        salidaHTML = `<div class="small">Ingresa r para calcular el área de la esfera.</div>`;
+      }
+    }
+
+    else {
+      salidaHTML = `<div class="small">Modo no reconocido.</div>`;
+    }
+
+    document.getElementById('panelResultado').innerHTML = salidaHTML;
+  }
+
+  function limpiar(){
+    document.getElementById('valorCarga').value = '';
+    document.getElementById('valorR').value = '';
+    document.getElementById('valorPhi').value = '';
+    document.getElementById('unidadCarga').value = '1';
+    document.getElementById('unidadR').value = '1';
+    document.getElementById('panelResultado').innerHTML = `<div class="small">Campos limpiados. Elige una operación y completa los valores.</div>`;
+  }
+
+  // iniciar
+  actualizarFormulario();
+</script>
+
+</body>
+</html>

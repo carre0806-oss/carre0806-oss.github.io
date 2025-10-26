@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Calculadora — Potencial Eléctrico</title>
+<style>
+  :root{
+    --bg1:#0f1724;
+    --bg2:#11324d;
+    --accent:#4dd0e1;
+    --muted:#b9d6e0;
+  }
+  body{
+    margin:0;
+    min-height:100vh;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    background:linear-gradient(135deg,var(--bg1),var(--bg2));
+    color:#e6f6fb;
+    font-family:Inter,Segoe UI,Arial,sans-serif;
+    padding:24px;
+  }
+  .panel{
+    width:920px;
+    max-width:100%;
+    background:linear-gradient(180deg,rgba(255,255,255,0.03),rgba(255,255,255,0.01));
+    border-radius:12px;
+    padding:20px;
+    box-shadow:0 10px 40px rgba(2,6,23,0.7);
+    display:grid;
+    grid-template-columns:1fr 380px;
+    gap:18px;
+  }
+  h1{margin:4px 0 10px 0;font-size:20px;color:var(--accent);}
+  .controls{padding:12px;}
+  label{display:block;font-size:13px;margin-top:10px;color:var(--muted);}
+  select,input,textarea{width:100%;padding:8px 10px;margin-top:6px;border-radius:8px;border:none;background:rgba(255,255,255,0.03);color:inherit;}
+  .row{display:flex;gap:8px;}
+  .row>*{flex:1;}
+  .btn{
+    margin-top:12px;display:inline-block;padding:10px 14px;border-radius:8px;border:none;cursor:pointer;
+    background:var(--accent);color:#042233;font-weight:600;transition:.3s;
+  }
+  .btn.secondary{background:transparent;color:var(--muted);border:1px solid rgba(255,255,255,0.1);}
+  .btn:hover{opacity:0.85;}
+  .btn-inicio{
+    display:block;text-align:center;text-decoration:none;margin-top:8px;
+    background:transparent;color:var(--muted);border:1px solid rgba(255,255,255,0.1);
+    border-radius:8px;padding:10px 14px;transition:.3s;
+  }
+  .btn-inicio:hover{background:var(--accent);color:#042233;}
+  .resultCard{
+    background:rgba(255,255,255,0.02);padding:14px;border-radius:10px;min-height:200px;overflow:auto;
+  }
+  .formula{background:rgba(255,255,255,0.02);padding:10px;border-radius:8px;font-family:monospace;color:#cdeff3;margin-top:8px;}
+  .small{font-size:13px;color:var(--muted);}
+  .hint{font-size:12px;color:#9ecdd3;margin-top:6px;}
+  footer.small{margin-top:12px;color:#88c6cf;font-size:12px;}
+  .lista-cargas{margin-top:10px;display:flex;flex-direction:column;gap:8px;}
+  .item-carga{display:flex;gap:8px;align-items:center;}
+  .item-carga input{flex:0 0 110px;}
+  @media(max-width:880px){.panel{grid-template-columns:1fr;}}
+</style>
+</head>
+<body>
+
+<div class="panel" role="application" aria-label="Calculadora Potencial Eléctrico">
+  <div class="controls">
+    <h1>Calculadora — Potencial Eléctrico</h1>
+
+    <label for="modo">Seleccione cálculo</label>
+    <select id="modo" onchange="actualizarFormulario()">
+      <option value="potencial">Potencial V (carga puntual)</option>
+      <option value="deltaV">Diferencia de potencial ΔV (campo uniforme)</option>
+      <option value="campoDesdeV">Campo E desde ΔV</option>
+      <option value="energia">Energía potencial U = qV</option>
+      <option value="superposicion">Superposición de potenciales</option>
+    </select>
+
+    <label class="small">Constantes</label>
+    <div class="small">k = 8.9875517923×10⁹ N·m²/C²</div>
+    <div class="small">ε₀ = 8.8541878128×10⁻¹² F/m</div>
+
+    <hr style="border:none;border-top:1px solid rgba(255,255,255,0.05);margin:12px 0;">
+
+    <div id="bloqueQSingle">
+      <label>Valor de la carga Q (fuente)</label>
+      <div class="row">
+        <input id="valorQ" type="number" placeholder="Q (ej: 2.5)" step="any">
+        <select id="unidadQ">
+          <option value="1">C</option>
+          <option value="1e-6">µC</option>
+          <option value="1e-9">nC</option>
+        </select>
+      </div>
+    </div>
+
+    <div id="bloqueR">
+      <label>Distancia r (m)</label>
+      <div class="row">
+        <input id="valorR" type="number" placeholder="r (ej: 0.3)" step="any">
+        <select id="unidadR">
+          <option value="1">m</option>
+          <option value="0.01">cm</option>
+        </select>
+      </div>
+      <div class="small hint">Para V use r como distancia desde la carga al punto P.</div>
+    </div>
+
+    <div id="bloqueDelta" style="display:none;">
+      <label>Campo uniforme E (N/C) o distancia d (m)</label>
+      <div class="row">
+        <input id="valorE" type="number" placeholder="E o ΔV (dependiendo del modo)" step="any">
+        <input id="valorD" type="number" placeholder="d (ej: 0.30)" step="any">
+      </div>
+      <div class="small hint">ΔV = -E·d o E = -ΔV/d</div>
+    </div>
+
+    <div id="bloqueqPequenio" style="display:none;">
+      <label>Carga q (para U = qV)</label>
+      <div class="row">
+        <input id="valorq" type="number" placeholder="q (ej: 1.5)" step="any">
+        <select id="unidadq">
+          <option value="1">C</option>
+          <option value="1e-6">µC</option>
+          <option value="1e-9">nC</option>
+        </select>
+      </div>
+    </div>
+
+    <div id="bloqueSuper" style="display:none;">
+      <label>Gestión de cargas (superposición)</label>
+      <div class="lista-cargas" id="listaCargas"></div>
+      <div class="row" style="margin-top:8px;">
+        <button class="btn" type="button" onclick="agregarCarga()">Agregar carga</button>
+        <button class="btn secondary" type="button" onclick="vaciarCargas()">Vaciar</button>
+      </div>
+      <div class="small hint">Cada carga: valor (C, µC, nC) y posición (x,y) en m. Potencial en punto P (xp, yp).</div>
+
+      <label style="margin-top:8px;">Punto P</label>
+      <div class="row">
+        <input id="xp" type="number" placeholder="x P (m)" step="any">
+        <input id="yp" type="number" placeholder="y P (m)" step="any">
+      </div>
+    </div>
+
+    <div style="margin-top:12px;">
+      <button class="btn" type="button" onclick="calcular()">Calcular</button>
+      <button class="btn secondary" type="button" onclick="limpiar()">Limpiar</button>
+      <a href="inicio.html" class="btn-inicio">⬅ Volver al inicio</a>
+    </div>
+
+    <footer class="small">Basado en teoría de Potencial Eléctrico — V = kQ/r, ΔV = -E·d, U = qV.</footer>
+  </div>
+
+  <div class="resultCard" aria-live="polite">
+    <div id="salida">
+      <h2 class="small">Resultados</h2>
+      <div id="panelResultado" style="margin-top:8px;">
+        <div class="small">Selecciona un cálculo y presiona <strong>Calcular</strong>.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const KCOUL=8.9875517923e9;
+function formatExp(x){if(!isFinite(x))return String(x);if(Math.abs(x)<1e-3||Math.abs(x)>=1e6)return x.toExponential(4);return Number(x.toPrecision(8)).toString();}
+function parseNum(v){return(v===''||v==null)?null:Number(v);}
+function actualizarFormulario(){
+  const m=document.getElementById('modo').value;
+  ['bloqueQSingle','bloqueR','bloqueDelta','bloqueqPequenio','bloqueSuper'].forEach(id=>document.getElementById(id).style.display='none');
+  if(m==='potencial'){bloqueQSingle.style.display=bloqueR.style.display='block';}
+  else if(m==='deltaV'||m==='campoDesdeV'){bloqueDelta.style.display='block';}
+  else if(m==='energia'){bloqueqPequenio.style.display=bloqueQSingle.style.display=bloqueR.style.display='block';}
+  else if(m==='superposicion'){bloqueSuper.style.display='block';if(listaCargas.children.length===0)agregarCarga();}
+}
+function cargaASI(v,f){return Number(v)*Number(f);}
+function distanciaASI(v,f){return Number(v)*Number(f);}
+let idCargaCounter=0;
+function agregarCarga(pref={}){
+  const cont=document.getElementById('listaCargas');
+  const id='c'+(++idCargaCounter);
+  const div=document.createElement('div');
+  div.className='item-carga';div.id=id;
+  div.innerHTML=`
+    <input type="number" step="any" placeholder="Q" class="valQ">
+    <select class="unitQ">
+      <option value="1">C</option>
+      <option value="1e-6">µC</option>
+      <option value="1e-9">nC</option>
+    </select>
+    <input type="number" step="any" placeholder="x" class="xpos">
+    <input type="number" step="any" placeholder="y" class="ypos">
+    <button class="btn secondary" type="button" onclick="this.parentNode.remove()">Quitar</button>`;
+  cont.appendChild(div);
+}
+function vaciarCargas(){listaCargas.innerHTML='';idCargaCounter=0;}
+
+function calcular(){
+  const m=modo.value;let h='';
+  if(m==='potencial'){
+    const Q=parseNum(valorQ.value),r=parseNum(valorR.value);
+    if(Q==null||r==null||r===0){h='<div class="small">Ingresa Q y r válidos.</div>';}
+    else{
+      const V=KCOUL*cargaASI(Q,unidadQ.value)/distanciaASI(r,unidadR.value);
+      h=`<div class="formula">V = kQ/r</div><div class="small">V = ${formatExp(V)} V</div>`;
+    }
+  }
+  else if(m==='deltaV'){
+    const E=parseNum(valorE.value),d=parseNum(valorD.value);
+    if(E==null||d==null){h='<div class="small">Ingresa E y d.</div>';}
+    else h=`<div class="formula">ΔV = -E·d</div><h3>ΔV = ${formatExp(-E*d)} V</h3>`;
+  }
+  else if(m==='campoDesdeV'){
+    const dv=parseNum(valorE.value),d=parseNum(valorD.value);
+    if(dv==null||d==null||d===0){h='<div class="small">Ingresa ΔV y d válidos.</div>';}
+    else h=`<div class="formula">E = -ΔV/d</div><h3>E = ${formatExp(-dv/d)} N/C</h3>`;
+  }
+  else if(m==='energia'){
+    const q=parseNum(valorq.value),Q=parseNum(valorQ.value),r=parseNum(valorR.value);
+    if(q==null){h='<div class="small">Ingresa q.</div>';}
+    else if(Q!=null&&r!=null&&r!==0){
+      const V=KCOUL*cargaASI(Q,unidadQ.value)/distanciaASI(r,unidadR.value);
+      const U=cargaASI(q,unidadq.value)*V;
+      h=`<div class="formula">U=qV</div><h3>U = ${formatExp(U)} J</h3>`;
+    }else h='<div class="small">Faltan datos de Q y r.</div>';
+  }
+  else if(m==='superposicion'){
+    const xp=parseNum(xp.value)||0,yp=parseNum(yp.value)||0;let Vt=0;
+    const cargas=[...listaCargas.children];
+    if(!cargas.length){h='<div class="small">Agrega al menos una carga.</div>';}
+    else{
+      h='<div class="formula">Vtotal=Σ(kQi/ri)</div>';
+      cargas.forEach((c,i)=>{
+        const Q=parseNum(c.querySelector('.valQ').value);
+        const u=c.querySelector('.unitQ').value;
+        const x=parseNum(c.querySelector('.xpos').value),y=parseNum(c.querySelector('.ypos').value);
+        if(Q==null||x==null||y==null)return;
+        const ri=Math.hypot(xp-x,yp-y);
+        const Vi=KCOUL*cargaASI(Q,u)/ri;Vt+=Vi;
+        h+=`<div class="small">Carga ${i+1}: r=${formatExp(ri)} m → Vi=${formatExp(Vi)} V</div>`;
+      });
+      h+=`<h3>Vtotal=${formatExp(Vt)} V</h3>`;
+    }
+  }
+  h+=`<hr><div class="small">
+  <b>Concepto teórico:</b> El potencial eléctrico es una magnitud escalar que representa la energía potencial por unidad de carga.
+  Se mide en voltios (V) y se define por V = kQ/r para una carga puntual. Las cargas positivas generan potencial positivo y las negativas, negativo.
+  </div>`;
+  panelResultado.innerHTML=h;
+}
+
+function limpiar(){
+  ['valorQ','valorR','valorE','valorD','valorq','xp','yp'].forEach(id=>{if(document.getElementById(id))document.getElementById(id).value='';});
+  vaciarCargas();
+  panelResultado.innerHTML='<div class="small">Campos limpiados.</div>';
+}
+actualizarFormulario();
+</script>
+
+</body>
+</html>

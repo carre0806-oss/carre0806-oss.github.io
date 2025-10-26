@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Calculadora — Capacitancia</title>
+<style>
+  :root{
+    --bg1:#0f1724;
+    --bg2:#11324d;
+    --card:#0b1020;
+    --accent:#4dd0e1;
+    --muted:#b9d6e0;
+  }
+  body{
+    margin:0;
+    min-height:100vh;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    background:linear-gradient(135deg,var(--bg1),var(--bg2));
+    color: #e6f6fb;
+    font-family: Inter,Segoe UI,Arial, sans-serif;
+    padding:24px;
+  }
+  .panel{
+    width:960px;
+    max-width:100%;
+    background:linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0.01));
+    border-radius:12px;
+    padding:18px;
+    box-shadow: 0 10px 40px rgba(2,6,23,0.7);
+    display:grid;
+    grid-template-columns: 1fr 420px;
+    gap:18px;
+  }
+  h1{ margin:4px 0 10px 0; font-size:20px; color:var(--accent); }
+  .controls{ padding:12px; }
+  label{ display:block; font-size:13px; margin-top:10px; color:var(--muted); }
+  select,input,textarea{ width:100%; padding:8px 10px; margin-top:6px; border-radius:8px; border:none; background:rgba(255,255,255,0.03); color:inherit; }
+  .row{ display:flex; gap:8px; }
+  .row > *{ flex:1; }
+  .btn{
+    margin-top:12px; display:inline-block; padding:10px 14px; border-radius:8px; border:none; cursor:pointer;
+    background:var(--accent); color:#042233; font-weight:600;
+  }
+  .btn.secondary{ background:transparent; color:var(--muted); border:1px solid rgba(255,255,255,0.04); }
+  .resultCard{
+    background:rgba(255,255,255,0.02); padding:14px; border-radius:10px; min-height:200px; overflow:auto;
+  }
+  .formula{ background:rgba(255,255,255,0.02); padding:10px; border-radius:8px; font-family:monospace; color:#cdeff3; margin-top:8px;}
+  .small{ font-size:13px; color:var(--muted); }
+  .hint{ font-size:12px; color:#9ecdd3; margin-top:6px; }
+  .units{ display:flex; gap:6px; align-items:center; margin-top:6px; }
+  .units select{ width:auto; padding:6px; }
+  footer.small{ margin-top:12px; color:#88c6cf; font-size:12px; }
+
+  .lista-caps{ margin-top:10px; display:flex; flex-direction:column; gap:8px; }
+  .item-cap{ display:flex; gap:8px; align-items:center; }
+  .item-cap input{ flex:0 0 120px; }
+
+  .canvasWrap{ margin-top:12px; display:flex; gap:8px; align-items:flex-start; }
+  @media(max-width:980px){
+    .panel{ grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<div class="panel" role="application" aria-label="Calculadora de Capacitancia">
+  <div class="controls">
+    <h1>Calculadora — Capacitancia</h1>
+
+    <label for="modo">Seleccione cálculo</label>
+    <select id="modo" onchange="actualizarFormulario()">
+      <option value="c_basic">Capacitancia: C = Q / V</option>
+      <option value="q_from_cv">Carga: Q = C · V</option>
+      <option value="energia">Energía almacenada U</option>
+      <option value="placas">Placas paralelas: C = ε₀ ε_r A / d</option>
+      <option value="equivalente">Capacitancia equivalente (serie / paralelo)</option>
+    </select>
+
+    <label class="small">Constantes</label>
+    <div class="small">ε₀ = 8.8541878128×10⁻¹² F/m</div>
+
+    <hr style="border:none;border-top:1px solid rgba(255,255,255,0.03);margin:12px 0;">
+
+    <!-- Bloques de entrada -->
+    <div id="bloqueCbasic">
+      <label>Q (carga)</label>
+      <div class="row">
+        <input id="qb" type="number" placeholder="Q (ej: 2.5)" step="any">
+        <select id="unitQb">
+          <option value="1">C</option>
+          <option value="1e-6">µC</option>
+          <option value="1e-9">nC</option>
+        </select>
+      </div>
+
+      <label>V (tensión)</label>
+      <div class="row">
+        <input id="vb" type="number" placeholder="V (ej: 12)" step="any">
+        <select id="unitVb">
+          <option value="1">V</option>
+        </select>
+      </div>
+    </div>
+
+    <div id="bloqueQfromCV" style="display:none;">
+      <label>C (capacitancia)</label>
+      <div class="row">
+        <input id="c1" type="number" placeholder="C (ej: 1.5)" step="any">
+        <select id="unitC1">
+          <option value="1">F</option>
+          <option value="1e-6">µF</option>
+          <option value="1e-9">nF</option>
+          <option value="1e-12">pF</option>
+        </select>
+      </div>
+      <label>V (tensión)</label>
+      <div class="row">
+        <input id="v1" type="number" placeholder="V (ej: 120)" step="any">
+        <select id="unitV1">
+          <option value="1">V</option>
+        </select>
+      </div>
+    </div>
+
+    <div id="bloqueEnergia" style="display:none;">
+      <label>Elige fórmula</label>
+      <select id="energiaModo" onchange="actualizarEnergiaModo()">
+        <option value="cv">U = 1/2 · C · V²</option>
+        <option value="q2">U = Q² / (2 C)</option>
+      </select>
+
+      <div id="enerCV" style="margin-top:8px;">
+        <label>C</label>
+        <div class="row">
+          <input id="c_e" type="number" step="any" placeholder="C (ej: 2.0)">
+          <select id="unitCe">
+            <option value="1">F</option>
+            <option value="1e-6">µF</option>
+            <option value="1e-9">nF</option>
+            <option value="1e-12">pF</option>
+          </select>
+        </div>
+        <label>V</label>
+        <div class="row">
+          <input id="v_e" type="number" step="any" placeholder="V (ej: 12)">
+          <select id="unitVe"><option value="1">V</option></select>
+        </div>
+      </div>
+
+      <div id="enerQ2" style="display:none;">
+        <label>Q</label>
+        <div class="row">
+          <input id="q_e" type="number" step="any" placeholder="Q (ej: 1.2)">
+          <select id="unitQe">
+            <option value="1">C</option>
+            <option value="1e-6">µC</option>
+            <option value="1e-9">nC</option>
+          </select>
+        </div>
+        <label>C</label>
+        <div class="row">
+          <input id="c_e2" type="number" step="any" placeholder="C (ej: 2.0)">
+          <select id="unitCe2">
+            <option value="1">F</option>
+            <option value="1e-6">µF</option>
+            <option value="1e-9">nF</option>
+            <option value="1e-12">pF</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <div id="bloquePlacas" style="display:none;">
+      <label>Área A</label>
+      <div class="row">
+        <input id="area" type="number" placeholder="A (ej: 0.02)" step="any">
+        <select id="unitA">
+          <option value="1">m²</option>
+          <option value="0.0001">cm²</option>
+        </select>
+      </div>
+      <label>Separación d</label>
+      <div class="row">
+        <input id="dist" type="number" placeholder="d (ej: 0.001)" step="any">
+        <select id="unitD">
+          <option value="1">m</option>
+          <option value="0.001">mm</option>
+        </select>
+      </div>
+      <label>Constante dieléctrica (εᵣ)</label>
+      <input id="er" type="number" placeholder="εᵣ (ej: 1 para vacío)" step="any" value="1">
+      <div class="small hint">C = ε₀ εᵣ A / d  con ε₀ = 8.854×10⁻¹² F/m</div>
+    </div>
+
+    <div id="bloqueEq" style="display:none;">
+      <label>Gestión de capacitores (serie / paralelo)</label>
+      <div class="lista-caps" id="listaCaps"></div>
+
+      <div class="row" style="margin-top:8px;">
+        <button class="btn" onclick="agregarCap()">Agregar C</button>
+        <button class="btn secondary" onclick="vaciarCaps()">Vaciar</button>
+      </div>
+
+      <label style="margin-top:8px;">Modo de conexión</label>
+      <select id="modoConn" onchange="dibujarCanvas()">
+        <option value="serie">Serie</option>
+        <option value="paralelo">Paralelo</option>
+      </select>
+
+      <div style="margin-top:8px;">
+        <label class="small">Visualización</label>
+        <div class="row">
+          <select id="visCap">
+            <option value="none">Desactivada</option>
+            <option value="canvas">Canvas esquemático</option>
+          </select>
+          <button class="btn secondary" onclick="dibujarCanvas()">Actualizar visual</button>
+        </div>
+      </div>
+
+      <div class="small hint" style="margin-top:6px;">
+        Unidades admitidas para ingresar C: F, µF, nF, pF. La calculadora encuentra C_eq y también puede calcular cargas/tensiones si se suministra V_total.
+      </div>
+
+      <div style="margin-top:8px;">
+        <label>Voltaje aplicado (opcional) V_total</label>
+        <div class="row">
+          <input id="v_total" type="number" placeholder="V_total (ej: 120)">
+          <select id="unitVtot"><option value="1">V</option></select>
+        </div>
+      </div>
+    </div>
+
+    <div id="botones" style="margin-top:12px;">
+      <button class="btn" onclick="calcular()">Calcular</button>
+      <button class="btn secondary" onclick="limpiar()">Limpiar</button>
+<a href="inicio.html" class="btn secondary boton-regresar">⬅ Volver al inicio</a>
+      
+    </div>
+
+    <footer class="small" style="margin-top:10px;">Basado en teoría de Capacitancia (definición, capacitores en serie/paralelo, placas paralelas, energía).</footer>
+  </div>
+
+  <div class="resultCard" aria-live="polite">
+    <div id="salida">
+      <h2 class="small">Resultados</h2>
+      <div id="panelResultado" style="margin-top:8px;">
+        <div class="small">Elige una operación en la izquierda y pulsa <strong>Calcular</strong>. Se mostrarán los pasos.</div>
+      </div>
+
+      <div class="canvasWrap" id="canvasArea" style="display:none;">
+        <canvas id="visor" width="360" height="240" style="background:rgba(0,0,0,0.08); border-radius:8px;"></canvas>
+        <div style="flex:1;">
+          <div id="legend" class="small" style="margin-top:6px;"></div>
+
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script>
+  const EPS0 = 8.8541878128e-12;
+
+  function formatExp(x){
+    if(!isFinite(x)) return String(x);
+    if(Math.abs(x) < 1e-3 || Math.abs(x) >= 1e6) return Number(x).toExponential(4);
+    return Number(x.toPrecision(8)).toString();
+  }
+  function parseNum(v){ return (v === '' || v === null) ? null : Number(v); }
+
+  function actualizarFormulario(){
+    const modo = document.getElementById('modo').value;
+    // ocultar todos
+    ['bloqueCbasic','bloqueQfromCV','bloqueEnergia','bloquePlacas','bloqueEq'].forEach(id => document.getElementById(id).style.display='none');
+    document.getElementById('canvasArea').style.display='none';
+
+    if(modo === 'c_basic') document.getElementById('bloqueCbasic').style.display='block';
+    else if(modo === 'q_from_cv') document.getElementById('bloqueQfromCV').style.display='block';
+    else if(modo === 'energia') document.getElementById('bloqueEnergia').style.display='block';
+    else if(modo === 'placas') document.getElementById('bloquePlacas').style.display='block';
+    else if(modo === 'equivalente') {
+      document.getElementById('bloqueEq').style.display='block';
+      if(document.getElementById('listaCaps').children.length === 0) agregarCap();
+    }
+  }
+
+  // energía: cambiar sub-forma
+  function actualizarEnergiaModo(){
+    const modo = document.getElementById('energiaModo').value;
+    document.getElementById('enerCV').style.display = modo === 'cv' ? 'block' : 'none';
+    document.getElementById('enerQ2').style.display = modo === 'q2' ? 'block' : 'none';
+  }
+
+  // listas de capacitores
+  let capCounter = 0;
+  function agregarCap(pref = {}){
+    const cont = document.getElementById('listaCaps');
+    const id = 'cap' + (++capCounter);
+    const val = pref.val !== undefined ? pref.val : '';
+    const unit = pref.unit || '1e-6';
+    const div = document.createElement('div');
+    div.className = 'item-cap';
+    div.id = id;
+    div.innerHTML = `
+      <input type="number" step="any" placeholder="C (ej: 2.0)" class="valC" value="${val}">
+      <select class="unitC">
+        <option value="1">F</option>
+        <option value="1e-6" ${unit==='1e-6' ? 'selected' : ''}>µF</option>
+        <option value="1e-9" ${unit==='1e-9' ? 'selected' : ''}>nF</option>
+        <option value="1e-12" ${unit==='1e-12' ? 'selected' : ''}>pF</option>
+      </select>
+      <button class="btn secondary" onclick="quitarCap('${id}')">Quitar</button>
+    `;
+    cont.appendChild(div);
+    dibujarCanvas();
+  }
+  function quitarCap(id){
+    const el = document.getElementById(id);
+    if(el) el.remove();
+    dibujarCanvas();
+  }
+  function vaciarCaps(){
+    document.getElementById('listaCaps').innerHTML = '';
+    capCounter = 0;
+    dibujarCanvas();
+  }
+
+  // conversores
+  function capToSI(val, factor){ return Number(val) * Number(factor); }
+
+  // calcular
+  function calcular(){
+    const modo = document.getElementById('modo').value;
+    let salida = '';
+
+    if(modo === 'c_basic'){
+      const q = parseNum(document.getElementById('qb').value);
+      const uq = document.getElementById('unitQb').value;
+      const v = parseNum(document.getElementById('vb').value);
+      if(q === null || v === null || v === 0){
+        salida = `<div class="small">Ingresa Q y V válidos (V ≠ 0).</div>`;
+      } else {
+        const Q = capToSI(q, uq);
+        const V = v;
+        const C = Q / V;
+        salida += `<div class="formula">C = Q / V</div>`;
+        salida += `<div class="small">Sustituyendo: Q = ${formatExp(Q)} C, V = ${formatExp(V)} V</div>`;
+        salida += `<h3>C = ${formatExp(C)} F</h3>`;
+      }
+    }
+
+    else if(modo === 'q_from_cv'){
+      const c = parseNum(document.getElementById('c1').value);
+      const uc = document.getElementById('unitC1').value;
+      const v = parseNum(document.getElementById('v1').value);
+      if(c === null || v === null){
+        salida = `<div class="small">Ingresa C y V válidos.</div>`;
+      } else {
+        const C = capToSI(c, uc);
+        const Q = C * v;
+        salida += `<div class="formula">Q = C · V</div>`;
+        salida += `<div class="small">Sustituyendo: C = ${formatExp(C)} F, V = ${formatExp(v)} V</div>`;
+        salida += `<h3>Q = ${formatExp(Q)} C</h3>`;
+      }
+    }
+
+    else if(modo === 'energia'){
+      const em = document.getElementById('energiaModo').value;
+      if(em === 'cv'){
+        const c = parseNum(document.getElementById('c_e').value);
+        const uc = document.getElementById('unitCe').value;
+        const v = parseNum(document.getElementById('v_e').value);
+        if(c === null || v === null){
+          salida = `<div class="small">Ingresa C y V válidos.</div>`;
+        } else {
+          const C = capToSI(c, uc);
+          const U = 0.5 * C * v * v;
+          salida += `<div class="formula">U = 1/2 · C · V²</div>`;
+          salida += `<div class="small">Sustituyendo: C = ${formatExp(C)} F, V = ${formatExp(v)} V</div>`;
+          salida += `<h3>U = ${formatExp(U)} J</h3>`;
+        }
+      } else {
+        const q = parseNum(document.getElementById('q_e').value);
+        const uq = document.getElementById('unitQe').value;
+        const c = parseNum(document.getElementById('c_e2').value);
+        const uc = document.getElementById('unitCe2').value;
+        if(q === null || c === null || c === 0){
+          salida = `<div class="small">Ingresa Q y C válidos (C ≠ 0).</div>`;
+        } else {
+          const Q = capToSI(q, uq);
+          const C = capToSI(c, uc);
+          const U = (Q*Q) / (2*C);
+          salida += `<div class="formula">U = Q² / (2 C)</div>`;
+          salida += `<div class="small">Sustituyendo: Q = ${formatExp(Q)} C, C = ${formatExp(C)} F</div>`;
+          salida += `<h3>U = ${formatExp(U)} J</h3>`;
+        }
+      }
+    }
+
+    else if(modo === 'placas'){
+      const a = parseNum(document.getElementById('area').value);
+      const ua = document.getElementById('unitA').value;
+      const d = parseNum(document.getElementById('dist').value);
+      const ud = document.getElementById('unitD').value;
+      const er = parseNum(document.getElementById('er').value);
+      if(a === null || d === null || d === 0 || er === null){
+        salida = `<div class="small">Ingresa A, d y εᵣ válidos (d ≠ 0).</div>`;
+      } else {
+        const A = a * Number(ua);
+        const D = d * Number(ud);
+        const C = EPS0 * er * A / D;
+        salida += `<div class="formula">C = ε₀ · εᵣ · A / d</div>`;
+        salida += `<div class="small">Sustituyendo: ε₀ = ${EPS0} F/m, εᵣ = ${formatExp(er)}, A = ${formatExp(A)} m², d = ${formatExp(D)} m</div>`;
+        salida += `<h3>C = ${formatExp(C)} F</h3>`;
+      }
+    }
+
+    else if(modo === 'equivalente'){
+      const cont = document.getElementById('listaCaps');
+      const kids = Array.from(cont.children);
+      if(kids.length === 0){
+        salida = `<div class="small">Añade al menos un capacitor.</div>`;
+      } else {
+        const vals = [];
+        kids.forEach((it, i) => {
+          const v = parseNum(it.querySelector('.valC').value);
+          const u = it.querySelector('.unitC').value;
+          if(v === null) return;
+          vals.push(capToSI(v, u));
+        });
+        if(vals.length === 0){
+          salida = `<div class="small">No hay valores válidos.</div>`;
+        } else {
+          const modoConn = document.getElementById('modoConn').value;
+          let Ceq;
+          if(modoConn === 'paralelo'){
+            Ceq = vals.reduce((a,b)=>a+b, 0);
+            salida += `<div class="formula">C_{eq} = Σ C_i (paralelo)</div>`;
+            salida += `<div class="small">Sumando: ${vals.map(x=>formatExp(x)).join(' + ')}</div>`;
+            salida += `<h3>C_{eq} = ${formatExp(Ceq)} F</h3>`;
+          } else {
+            // serie: 1/Ceq = sum 1/Ci
+            const inv = vals.reduce((a,b)=>a + 1/b, 0);
+            Ceq = 1 / inv;
+            salida += `<div class="formula">1 / C_{eq} = Σ (1 / C_i) (serie)</div>`;
+            salida += `<div class="small">Σ (1/C_i) = ${vals.map(x=>formatExp(1/x)).join(' + ')}</div>`;
+            salida += `<h3>C_{eq} = ${formatExp(Ceq)} F</h3>`;
+          }
+
+          // si hay V_total, calcular cargas/tensiones
+          const vtot = parseNum(document.getElementById('v_total').value);
+          if(vtot !== null && isFinite(Ceq) && Ceq !== 0){
+            const Qtot = Ceq * vtot;
+            salida += `<div class="small" style="margin-top:8px;">Si V_total = ${formatExp(vtot)} V entonces Q_total = C_eq · V_total = ${formatExp(Qtot)} C</div>`;
+            if(document.getElementById('modoConn').value === 'paralelo'){
+              salida += `<div class="small">En paralelo: cada capacitor tiene la misma V = V_total → Q_i = C_i · V_total</div>`;
+              vals.forEach((Ci, idx) => {
+                const Qi = Ci * vtot;
+                salida += `<div class="small">C${idx+1} = ${formatExp(Ci)} F → Q${idx+1} = ${formatExp(Qi)} C</div>`;
+              });
+            } else {
+              salida += `<div class="small">En serie: Q es igual en todos (Q = Q_total). Las caídas de tensión son V_i = Q / C_i</div>`;
+              vals.forEach((Ci, idx) => {
+                const Vi = Qtot / Ci;
+                salida += `<div class="small">C${idx+1} = ${formatExp(Ci)} F → V${idx+1} = ${formatExp(Vi)} V</div>`;
+              });
+            }
+          }
+
+          // dibujar canvas si se eligió
+          const vis = document.getElementById('visCap').value;
+          if(vis === 'canvas') {
+            document.getElementById('canvasArea').style.display = 'flex';
+            dibujarCanvas();
+          } else {
+            document.getElementById('canvasArea').style.display = 'none';
+          }
+        }
+      }
+    }
+
+    else {
+      salida = `<div class="small">Modo no reconocido.</div>`;
+    }
+
+    document.getElementById('panelResultado').innerHTML = salida;
+  }
+
+  function limpiar(){
+    // limpiar campos
+    ['qb','vb','c1','v1','c_e','v_e','q_e','c_e2','area','dist','er','v_total'].forEach(id => { const el = document.getElementById(id); if(el) el.value=''; });
+    document.getElementById('panelResultado').innerHTML = `<div class="small">Campos limpiados. Elige una operación y completa los valores.</div>`;
+    vaciarCaps();
+    document.getElementById('canvasArea').style.display='none';
+  }
+
+  // canvas esquemático para capacitores
+  function dibujarCanvas(){
+    const modeVis = document.getElementById('visCap').value;
+    const canvas = document.getElementById('visor');
+    if(!canvas || modeVis !== 'canvas'){ if(canvas) canvas.getContext('2d').clearRect(0,0,canvas.width,canvas.height); document.getElementById('canvasArea').style.display='none'; return; }
+    document.getElementById('canvasArea').style.display='flex';
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    const cont = document.getElementById('listaCaps');
+    const kids = Array.from(cont.children);
+    const vals = kids.map(it => {
+      const v = parseNum(it.querySelector('.valC').value) || 0;
+      const u = it.querySelector('.unitC').value;
+      return capToSI(v,u);
+    });
+
+    // dibujar esquema simple
+    ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+    ctx.lineWidth = 2;
+    const pad = 20;
+    const w = canvas.width - pad*2;
+    const h = canvas.height - pad*2;
+    const cx = pad; const cy = pad;
+
+    ctx.font = '12px Inter, Arial';
+    ctx.fillStyle = 'rgba(255,255,255,0.9)';
+
+    if(vals.length === 0){
+      ctx.fillText('Sin capacitores', pad+10, pad+20);
+      document.getElementById('legend').innerHTML = '';
+      return;
+    }
+
+    const modoConn = document.getElementById('modoConn').value;
+
+    if(modoConn === 'serie'){
+      // dibuja placas en una línea horizontal: | |  gap  | |
+      const spacing = w / (vals.length + 1);
+      const baseY = canvas.height/2;
+      for(let i=0;i<vals.length;i++){
+        const x = pad + spacing*(i+1);
+        // dibujar capacitor como dos líneas verticales separadas
+        ctx.beginPath();
+        ctx.moveTo(x-10, baseY-20); ctx.lineTo(x-10, baseY+20);
+        ctx.moveTo(x+10, baseY-20); ctx.lineTo(x+10, baseY+20);
+        ctx.stroke();
+        // conectar cables
+        if(i===0){
+          ctx.beginPath(); ctx.moveTo(pad, baseY); ctx.lineTo(x-10, baseY); ctx.stroke();
+        } else {
+          const prevX = pad + spacing*(i);
+          ctx.beginPath(); ctx.moveTo(prevX+10, baseY); ctx.lineTo(x-10, baseY); ctx.stroke();
+        }
+        // etiqueta
+        ctx.fillText(`C${i+1}=${formatExp(vals[i])}F`, x-18, baseY+36);
+      }
+      ctx.beginPath(); ctx.moveTo(pad + spacing*vals.length + 10, canvas.height/2); ctx.lineTo(canvas.width-pad, canvas.height/2); ctx.stroke();
+    } else {
+      // paralelo: dibujar placas verticales en columnas conectadas a rieles horizontales
+      const colW = w / Math.max(1, vals.length);
+      const topRailY = pad + 30;
+      const bottomRailY = canvas.height - pad - 30;
+      // rieles
+      ctx.beginPath(); ctx.moveTo(pad, topRailY); ctx.lineTo(canvas.width-pad, topRailY); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(pad, bottomRailY); ctx.lineTo(canvas.width-pad, bottomRailY); ctx.stroke();
+      for(let i=0;i<vals.length;i++){
+        const x = pad + colW*(i + 0.5);
+        // conectar a rieles
+        ctx.beginPath(); ctx.moveTo(x, topRailY); ctx.lineTo(x, topRailY+10); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(x, bottomRailY); ctx.lineTo(x, bottomRailY-10); ctx.stroke();
+        // dibujar capacitor vertical
+        ctx.beginPath();
+        ctx.moveTo(x-10, topRailY+20); ctx.lineTo(x-10, bottomRailY-20);
+        ctx.moveTo(x+10, topRailY+20); ctx.lineTo(x+10, bottomRailY-20);
+        ctx.stroke();
+        ctx.fillText(`C${i+1}=${formatExp(vals[i])}F`, x-30, bottomRailY+20);
+      }
+    }
+
+    // leyenda
+    const legend = vals.map((v,i)=>`C${i+1}: ${formatExp(v)} F`).join('<br>');
+    document.getElementById('legend').innerHTML = legend;
+  }
+
+  // init
+  actualizarFormulario();
+  actualizarEnergiaModo();
+  // no agregamos automáticamente demasiados caps; usuario agrega los que necesite
+
+</script>
+</body>
+</html>
